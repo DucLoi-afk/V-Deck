@@ -96,7 +96,18 @@
 
   .transport { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
   .sub-bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-  .yt-hidden { position: fixed; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; bottom: 0; right: 0; }
+  .yt-hidden {
+  position: fixed;
+  right: 12px;
+  bottom: 84px;
+  width: 200px;
+  height: 112px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  opacity: 0.18; /* đủ mờ để không phá giao diện, nhưng trình duyệt vẫn coi là đang hiển thị */
+  z-index: 5;
+}
   .search-drawer {
     position: fixed; left: 14px; right: 14px; top: 64px; max-height: 62vh;
     background: var(--panel); border: 1px solid var(--accent); border-radius: 14px;
