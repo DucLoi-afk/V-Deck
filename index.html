@@ -393,45 +393,70 @@ async function searchYouTube() {
   if (!q) return;
   const drawer = document.getElementById('searchDrawer');
   const box = document.getElementById('searchResults');
+  const status = document.getElementById('searchStatus');
   drawer.classList.add('open');
-  if (!CONFIG.YT_API_KEY) {
-    box.innerHTML = '<div class="item">Chưa cấu hình YT_API_KEY. Vẫn dùng được Sheet & Queue bình thường.</div>';
+
+  if (!CONFIG.SHEET_API_URL) {
+    box.innerHTML = '<div class="item">Chưa dán SHEET_API_URL.</div>';
     return;
   }
-  const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&q=${encodeURIComponent(q + ' karaoke')}&key=${CONFIG.YT_API_KEY}`;
-  const res = await fetch(url);
-  const data = await res.json();
-  const items = (data.items || []).map(it => {
-    const chId = it.snippet.channelId;
-    const chTitle = (it.snippet.channelTitle || '').toLowerCase();
-    const isPrio = state.priorityChannels.some(p => (p.channelId && p.channelId === chId) || (p.title && chTitle.includes(p.title)));
-    return {
-      id: 'yt_' + it.id.videoId,
-      title: it.snippet.title,
-      youtubeId: it.id.videoId,
-      channelTitle: it.snippet.channelTitle,
-      isPrio,
-      genres: ['YouTube'],
-      key: '',
-      bpm: 0,
-      introSkip: 0,
-      delaySec: state.defaultDelay,
-      notes: 'Kênh: ' + it.snippet.channelTitle
-    };
-  }).sort((a, b) => (b.isPrio ? 1 : 0) - (a.isPrio ? 1 : 0));
 
+  status.textContent = 'Đang tìm trên YouTube...';
   box.innerHTML = '';
-  items.forEach(it => {
-    const div = document.createElement('div');
-    div.className = 'item';
-    div.innerHTML = `
-      <div class="item-top"><div class="item-title">${esc(it.title)}</div>${it.isPrio ? '<span class="tag-prio">★ KÊNH RUỘT</span>' : ''}</div>
-      <div class="meta"><span>${esc(it.channelTitle)}</span></div>
-      <div class="row-actions"><button class="primary">▶ Phát</button><button>+ Queue</button></div>`;
-    div.querySelectorAll('button')[0].onclick = () => { playSong(it); drawer.classList.remove('open'); };
-    div.querySelectorAll('button')[1].onclick = () => { state.queue.push(it); renderQueue(); };
-    box.appendChild(div);
-  });
+
+  try {
+    const url = `${CONFIG.SHEET_API_URL}?action=search&q=${encodeURIComponent(q)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (!data.ok) {
+      status.textContent = 'Lỗi tìm kiếm';
+      box.innerHTML = `<div class="item">${esc(data.error || 'Không rõ lỗi')}</div>`;
+      return;
+    }
+
+    const items = (data.items || []).map(it => {
+      const chId = it.channelId;
+      const chTitle = (it.channelTitle || '').toLowerCase();
+      const isPrio = state.priorityChannels.some(p =>
+        (p.channelId && p.channelId === chId) || (p.title && chTitle.includes(p.title))
+      );
+      return {
+        id: 'yt_' + it.videoId,
+        title: it.title,
+        youtubeId: it.videoId,
+        channelTitle: it.channelTitle,
+        isPrio,
+        genres: ['YouTube'],
+        key: '',
+        bpm: 0,
+        introSkip: 0,
+        delaySec: state.defaultDelay,
+        notes: 'Kênh: ' + it.channelTitle
+      };
+    }).sort((a, b) => (b.isPrio ? 1 : 0) - (a.isPrio ? 1 : 0));
+
+    status.textContent = `Tìm thấy ${items.length} kết quả cho "${q} karaoke"`;
+    if (!items.length) {
+      box.innerHTML = '<div class="item">Không có kết quả.</div>';
+      return;
+    }
+
+    items.forEach(it => {
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.innerHTML = `
+        <div class="item-top"><div class="item-title">${esc(it.title)}</div>${it.isPrio ? '<span class="tag-prio">★ KÊNH RUỘT</span>' : ''}</div>
+        <div class="meta"><span>${esc(it.channelTitle)}</span></div>
+        <div class="row-actions"><button class="primary">▶ Phát</button><button>+ Queue</button></div>`;
+      div.querySelectorAll('button')[0].onclick = () => { playSong(it); drawer.classList.remove('open'); };
+      div.querySelectorAll('button')[1].onclick = () => { state.queue.push(it); renderQueue(); };
+      box.appendChild(div);
+    });
+  } catch (err) {
+    status.textContent = 'Lỗi kết nối';
+    box.innerHTML = `<div class="item">${esc(err.message)}</div>`;
+  }
 }
 
 document.getElementById('btnSearch').onclick = searchYouTube;
